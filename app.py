@@ -172,5 +172,5 @@ else:
             st.caption("Written by fixed rules, so it always matches the table above.")
 
 st.caption(
-    "This page starts from typed-in tables. Reading the numbers off a PDF invoice is a separate step."
+    "Reading uses fixed rules: it works on text PDFs laid out like the sample and on simple CSV files. Scanned or differently laid-out invoices need a smarter reading step, which comes next."
 )

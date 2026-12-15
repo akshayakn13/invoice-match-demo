@@ -2,7 +2,7 @@
 
 Checks a supplier invoice against the purchase order and the delivery record, and lists only the lines to question.
 
-**Demo on made-up data.** There are no uploads and nothing is saved.
+**Demo on made-up data.** You can upload the sample invoice (PDF or CSV) that the page offers; files are read in memory and nothing is saved. Please don't upload real invoices.
 
 ## Rules
 For each invoice line:
@@ -28,4 +28,4 @@ pytest
 ```
 
 ## Not included yet
-Reading the numbers off a PDF invoice. This page starts from typed-in tables.
+Reading arbitrary invoices. The PDF reader is rule-based and only handles text PDFs laid out like the sample (item, quantity, unit price, amount). Scanned or differently laid-out invoices need a smarter reading step. GST/HST and other tax lines are not checked.
