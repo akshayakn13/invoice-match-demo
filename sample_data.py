@@ -140,7 +140,9 @@ SCENARIOS = {
         "currency": "CAD",
         "po_no": "PO-C7301",
         "invoice_no": "INV-20418",
-        "blurb": "Four bags of brown sugar were billed but the truck only brought sixteen of twenty.",
+        "tax_rate": 13.0,
+        "tax_label": "HST 13% (Ontario)",
+        "blurb": "Four bags of brown sugar were billed but the truck only brought sixteen of twenty. The HST is worked out correctly.",
         "frames": _frames(
             po=[
                 ["Maple syrup, 20 L pail", 12, 96.00],
@@ -156,6 +158,7 @@ SCENARIOS = {
                 ["Maple syrup, 20 L pail", 12, 96.00],
                 ["Brown sugar, 25 kg bag", 20, 38.40],
                 ["Oat flour, 20 kg bag", 15, 29.75],
+                ["HST 13%", 1, 307.61],
             ],
         ),
     },
@@ -165,7 +168,9 @@ SCENARIOS = {
         "currency": "CAD",
         "po_no": "PO-C7302",
         "invoice_no": "INV-5589",
-        "blurb": "Pouch price went up, a pallet fee appeared, and the label rolls arrived but were not billed.",
+        "tax_rate": 5.0,
+        "tax_label": "GST 5% (Manitoba)",
+        "blurb": "Pouch price went up, a pallet fee appeared, the GST was worked out wrong, and the label rolls arrived but were not billed.",
         "frames": _frames(
             po=[
                 ["Kraft stand-up pouches (500 pack)", 10, 71.20],
@@ -181,12 +186,72 @@ SCENARIOS = {
                 ["Kraft stand-up pouches (500 pack)", 10, 74.90],
                 ["Corrugated cartons", 200, 2.35],
                 ["Pallet fee", 2, 15.00],
+                ["GST 5%", 1, 74.94],
+            ],
+        ),
+    },
+    "US: invoice already paid": {
+        "vendor": "Prairie Label & Print Co. (Tulsa, OK)",
+        "country": "US",
+        "currency": "USD",
+        "po_no": "PO-2050",
+        "invoice_no": "INV-31702",
+        "blurb": "Every line matches, but this invoice number was paid last month. Open 'Invoices already paid' below.",
+        "frames": _frames(
+            po=[
+                ["Custom bag labels (5,000 roll)", 6, 42.00],
+                ["Thermal ribbons", 10, 6.75],
+            ],
+            receipt=[
+                ["Custom bag labels (5,000 roll)", 6],
+                ["Thermal ribbons", 10],
+            ],
+            invoice=[
+                ["Custom bag labels (5,000 roll)", 6, 42.00],
+                ["Thermal ribbons", 10, 6.75],
+            ],
+        ),
+    },
+    "US: vendor uses its own item names": {
+        "vendor": "Gulf Coast Food Distributors (Houston, TX)",
+        "country": "US",
+        "currency": "USD",
+        "po_no": "PO-2060",
+        "invoice_no": "INV-77590",
+        "blurb": "The vendor writes item names its own way. The checker pairs them with the purchase order and shows you each pairing to confirm.",
+        "frames": _frames(
+            po=[
+                ["Peanut oil, 35 lb jug", 8, 54.00],
+                ["Sea salt, 50 lb bag", 4, 21.50],
+                ["Paper trays (500 ct)", 10, 18.75],
+            ],
+            receipt=[
+                ["Peanut oil, 35 lb jug", 8],
+                ["Sea salt, 50 lb bag", 4],
+                ["Paper trays (500 ct)", 8],
+            ],
+            invoice=[
+                ["Oil, peanut - 35 lb jug", 8, 54.00],
+                ["Salt, sea (50 lb bag)", 4, 21.50],
+                ["Paper trays 500ct", 10, 18.75],
             ],
         ),
     },
 }
 
+# Invoices already paid (made up), used by the duplicate check.
+PAID_HISTORY = [
+    {"vendor": "Prairie Label & Print Co. (Tulsa, OK)", "invoice_no": "INV-31702", "amount": 319.50, "paid_on": "2026-11-20"},
+    {"vendor": "Prairie Label & Print Co. (Tulsa, OK)", "invoice_no": "INV-31655", "amount": 512.40, "paid_on": "2026-10-28"},
+    {"vendor": "Lone Star Packaging Supply", "invoice_no": "INV-87940", "amount": 1206.25, "paid_on": "2026-11-14"},
+    {"vendor": "Gulf Coast Food Distributors (Houston, TX)", "invoice_no": "INV-77120", "amount": 884.10, "paid_on": "2026-11-05"},
+    {"vendor": "Maple Ridge Ingredients Ltd. (Mississauga, ON)", "invoice_no": "INV-20377", "amount": 2140.88, "paid_on": "2026-11-26"},
+]
+
 for _case in SCENARIOS.values():
     _case.setdefault("vendor", VENDOR)
     _case.setdefault("country", "US")
     _case.setdefault("currency", "USD")
+    _case.setdefault("tax_rate", None)
+    _case.setdefault("tax_label", "No tax expected (resale purchase)")
+    _case.setdefault("freight_allowed", 0.0)

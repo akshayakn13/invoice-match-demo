@@ -6,7 +6,10 @@ from sample_data import SCENARIOS
 
 
 def issues_for(name, **kw):
-    po, rec, inv = SCENARIOS[name]["frames"]
+    case = SCENARIOS[name]
+    po, rec, inv = case["frames"]
+    kw.setdefault("freight_allowed", case["freight_allowed"])
+    kw.setdefault("tax_rate", case["tax_rate"])
     return three_way_match(po, rec, inv, **kw)
 
 
@@ -25,8 +28,8 @@ def test_short_delivery_and_price_rise():
 
 def test_unordered_extra_and_unbilled():
     df = issues_for("An item nobody ordered").set_index("issue")
-    assert set(df.index) == {"Not ordered", "Billed more than ordered", "Received, not billed"}
-    assert df.loc["Not ordered", "money_at_risk"] == pytest.approx(85.00)
+    assert set(df.index) == {"Charge not agreed", "Billed more than ordered", "Received, not billed"}
+    assert df.loc["Charge not agreed", "money_at_risk"] == pytest.approx(85.00)
     assert df.loc["Billed more than ordered", "money_at_risk"] == pytest.approx(128.00)
     assert df.loc["Received, not billed", "severity"] == "Low"
     assert df.loc["Received, not billed", "money_at_risk"] == 0
@@ -107,7 +110,7 @@ def test_vendor_query_lists_only_real_exceptions():
         ("US: one price crept up", 28.00, 1),
         ("US: extra trays and a fuel charge", 79.50, 2),
         ("Canada: short delivery (CAD)", 153.60, 1),
-        ("Canada: price rise and a pallet fee (CAD)", 67.00, 2),
+        ("Canada: price rise and a pallet fee (CAD)", 79.49, 3),
     ],
 )
 def test_new_country_scenarios(name, expected_total, expected_lines):

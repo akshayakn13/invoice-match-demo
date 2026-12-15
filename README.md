@@ -15,6 +15,17 @@ For each PO item that arrived but is not on the invoice: *Received, not billed* 
 
 Deliveries are summed, because one order can arrive in several parts.
 
+Freight, fees and surcharges are checked against what the order allows: *Charge not agreed*.
+Tax lines (sales tax, GST, HST, PST, VAT) are checked against the expected rate, worked out on the invoice's other lines:
+*Tax above expected rate*, *Tax not expected*, or (low priority) *Tax below expected rate* and *No tax billed*.
+
+Item names the vendor writes differently ("Cartons - shipping" for "Shipping cartons") are paired with the purchase order
+and listed for a person to confirm. Names only pair when the words are close and every number (size, count) is identical,
+so "5 gal pail" never pairs with "1 gal pail".
+
+Each invoice is compared with invoices already paid to the same vendor: same number is *Already paid*;
+same total under a new number is *Possible duplicate*.
+
 ## Run it
 ```
 pip install -r requirements.txt

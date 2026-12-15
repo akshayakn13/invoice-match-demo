@@ -2,8 +2,8 @@ import pandas as pd
 import streamlit as st
 
 from invoice_io import make_invoice_csv, make_invoice_pdf, read_invoice
-from matcher import summarize, three_way_match, vendor_query
-from sample_data import SCENARIOS
+from matcher import duplicate_check, invoice_total, name_matches, summarize, three_way_match, vendor_query
+from sample_data import PAID_HISTORY, SCENARIOS
 
 st.set_page_config(
     page_title="Three-way match checker",
@@ -36,22 +36,24 @@ with st.expander("How to try it (about a minute)", icon=":material/help:", expan
         "2. Under **Invoice**, choose **Upload an invoice** and click **Download sample invoice (PDF)**.\n"
         "3. Upload that PDF in the box. The page reads the lines and checks them against the order and the delivery.\n"
         "4. Read the **Result**: only the lines to question are listed, with the money involved and a draft note to the vendor.\n"
-        "5. Change a number in the invoice table (for example the billed quantity) and watch the result update."
+        "5. Change a number in the invoice table (for example the billed quantity) and watch the result update.\n\n"
+        "Besides quantities and prices it also checks **freight and fees** against what the order allows, "
+        "**tax** against the expected rate, **invoices already paid**, and item names the vendor wrote differently."
     )
     st.caption(
         "Reading works on text PDFs laid out like the sample, and on CSV files with the columns item, quantity, unit_price. "
         "Please use only the sample files here, not real invoices."
     )
 
-choice = st.segmented_control("Pick an example order", names, default=names[0])
-scenario = choice or names[0]
+scenario = st.selectbox("Pick an example order", names)
 case = SCENARIOS[scenario]
 po, receipt, invoice = case["frames"]
 currency = case["currency"]
 vendor = case["vendor"]
 st.caption(f"{case['blurb']} Vendor: {vendor} · {case['country']} · amounts in {currency}.")
-if case["country"] == "Canada":
-    st.caption("GST/HST is left out here: this demo compares the pre-tax lines.")
+st.caption(
+    f"Tax expected: {case['tax_label']} · Freight and fees allowed on the order: ${case['freight_allowed']:,.2f}"
+)
 
 st.session_state.setdefault("reset_n", 0)
 
@@ -134,10 +136,21 @@ with st.container(border=True):
         st.rerun()
 
 try:
-    issues = three_way_match(po, receipt, edited, price_tolerance_pct=tolerance)
+    issues = three_way_match(
+        po, receipt, edited,
+        price_tolerance_pct=tolerance,
+        freight_allowed=case["freight_allowed"],
+        tax_rate=case["tax_rate"],
+    )
+    paired = name_matches(po, receipt, edited)
+    total = invoice_total(edited)
 except ValueError as err:
     st.error(str(err), icon=":material/error:")
     st.stop()
+
+dupes = duplicate_check(vendor, case["invoice_no"], total, PAID_HISTORY)
+if not dupes.empty:
+    issues = pd.concat([dupes, issues], ignore_index=True)
 
 stats = summarize(po, edited, issues)
 
@@ -147,6 +160,21 @@ m1.metric("Invoice lines checked", stats["lines_checked"], border=True)
 m2.metric("Lines clean", stats["lines_clean"], border=True)
 m3.metric("Lines to question", stats["exceptions"], border=True)
 m4.metric(f"Money in question ({currency})", f"${stats['money_at_risk']:,.2f}", border=True)
+
+if not paired.empty:
+    with st.container(border=True):
+        st.markdown(f":material/link: **{len(paired)} item name(s) written differently were paired with the purchase order.** Please confirm:")
+        st.dataframe(
+            paired,
+            hide_index=True,
+            column_config={
+                "source": "Where",
+                "written_as": "Written as",
+                "matched_to": "Paired with PO item",
+                "similarity": st.column_config.ProgressColumn("Similarity", min_value=0.0, max_value=1.0, format="%.2f"),
+            },
+        )
+        st.caption("Names only pair when the words are close and every number (size, count) is identical.")
 
 if issues.empty:
     st.success("Everything on this invoice matches the order and the delivery.", icon=":material/check_circle:")
@@ -170,6 +198,22 @@ else:
         with st.expander("Draft note to the vendor", icon=":material/mail:"):
             st.code(note, language=None)
             st.caption("Written by fixed rules, so it always matches the table above.")
+
+history = [h for h in PAID_HISTORY if h["vendor"] == vendor]
+with st.expander(f"Invoices already paid to this vendor ({len(history)})", icon=":material/history:"):
+    if history:
+        st.dataframe(
+            pd.DataFrame(history)[["invoice_no", "amount", "paid_on"]],
+            hide_index=True,
+            column_config={
+                "invoice_no": "Invoice",
+                "amount": st.column_config.NumberColumn("Paid", format="$%.2f"),
+                "paid_on": "Paid on",
+            },
+        )
+    else:
+        st.write("None on file.")
+    st.caption(f"Made-up payment records. This invoice ({case['invoice_no']}, ${total:,.2f}) is compared with them.")
 
 st.caption(
     "Reading uses fixed rules: it works on text PDFs laid out like the sample and on simple CSV files. Scanned or differently laid-out invoices need a smarter reading step, which comes next."
