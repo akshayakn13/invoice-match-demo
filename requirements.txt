@@ -1,2 +1,4 @@
 streamlit>=1.57
 pandas
+fpdf2
+pypdf

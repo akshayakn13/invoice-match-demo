@@ -1,6 +1,7 @@
 import pandas as pd
 import streamlit as st
 
+from invoice_io import make_invoice_csv, make_invoice_pdf, read_invoice
 from matcher import summarize, three_way_match, vendor_query
 from sample_data import SCENARIOS
 
@@ -28,6 +29,19 @@ st.write(
     "Before paying a supplier, someone checks that the **invoice** agrees with what was "
     "**ordered** and what actually **arrived**. This page does that check and lists only the lines to question."
 )
+
+with st.expander("How to try it (about a minute)", icon=":material/help:", expanded=True):
+    st.markdown(
+        "1. Pick an example order below. The purchase order and delivery record appear.\n"
+        "2. Under **Invoice**, choose **Upload an invoice** and click **Download sample invoice (PDF)**.\n"
+        "3. Upload that PDF in the box. The page reads the lines and checks them against the order and the delivery.\n"
+        "4. Read the **Result**: only the lines to question are listed, with the money involved and a draft note to the vendor.\n"
+        "5. Change a number in the invoice table (for example the billed quantity) and watch the result update."
+    )
+    st.caption(
+        "Reading works on text PDFs laid out like the sample, and on CSV files with the columns item, quantity, unit_price. "
+        "Please use only the sample files here, not real invoices."
+    )
 
 choice = st.segmented_control("Pick an example order", names, default=names[0])
 scenario = choice or names[0]
@@ -67,15 +81,51 @@ with c2.container(border=True):
     )
 with st.container(border=True):
     st.subheader("Invoice", anchor=False)
+    source = st.segmented_control(
+        "Invoice source", ["Example invoice", "Upload an invoice"], default="Example invoice", key="source"
+    ) or "Example invoice"
+
+    start = invoice
+    tag = "example"
+    if source == "Upload an invoice":
+        d1, d2 = st.columns(2)
+        d1.download_button(
+            "Download sample invoice (PDF)",
+            make_invoice_pdf(vendor, case["invoice_no"], case["po_no"], currency, invoice),
+            file_name=f"{case['invoice_no']}.pdf",
+            mime="application/pdf",
+            icon=":material/download:",
+            use_container_width=True,
+        )
+        d2.download_button(
+            "Download sample invoice (CSV)",
+            make_invoice_csv(invoice),
+            file_name=f"{case['invoice_no']}.csv",
+            mime="text/csv",
+            icon=":material/download:",
+            use_container_width=True,
+        )
+        up = st.file_uploader("Upload a PDF or CSV invoice", type=["pdf", "csv"])
+        st.caption("Read in memory and not saved. Please use only the sample files, not real invoices.")
+        if up is None:
+            st.info("No file yet, so the example invoice is shown below. Download the sample above, then upload it here.")
+        else:
+            try:
+                start = read_invoice(up.name, up.getvalue())
+                tag = f"{up.name}-{up.size}"
+                st.success(f"Read {len(start)} lines from {up.name}. Check them below; you can still edit.", icon=":material/check_circle:")
+            except Exception as err:  # unreadable file: say so and keep the example
+                st.error(str(err), icon=":material/error:")
+
     st.caption(f"{case['invoice_no']} · edit the numbers and watch the result change")
     edited = st.data_editor(
-        invoice,
-        key=f"inv_{scenario}_{st.session_state.reset_n}",
+        start,
+        key=f"inv_{scenario}_{tag}_{st.session_state.reset_n}",
         hide_index=True,
         disabled=["item"],
         column_config={
             "item": "Item",
-            "quantity": st.column_config.NumberColumn("Billed", min_value=0, format="%d"),
+            "quantity": st.column_config.NumberColumn("Billed", min_value=0, format="%g"),
             "unit_price": st.column_config.NumberColumn("Unit price", min_value=0.0, format="$%.2f"),
         },
     )
