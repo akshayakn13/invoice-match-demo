@@ -99,3 +99,24 @@ def test_vendor_query_lists_only_real_exceptions():
     assert "Rush freight surcharge" in text
     assert "Toffee" not in text  # low-severity "not billed yet" is not queried
     assert vendor_query("Acme", "INV-1", issues_for("Everything matches")) == ""
+
+
+@pytest.mark.parametrize(
+    "name, expected_total, expected_lines",
+    [
+        ("US: one price crept up", 28.00, 1),
+        ("US: extra trays and a fuel charge", 79.50, 2),
+        ("Canada: short delivery (CAD)", 153.60, 1),
+        ("Canada: price rise and a pallet fee (CAD)", 67.00, 2),
+    ],
+)
+def test_new_country_scenarios(name, expected_total, expected_lines):
+    issues = issues_for(name)
+    actionable = issues[issues["severity"] != "Low"]
+    assert len(actionable) == expected_lines
+    assert round(actionable["money_at_risk"].sum(), 2) == expected_total
+
+
+def test_price_tolerance_hides_small_rise():
+    po, rec, inv = SCENARIOS["US: one price crept up"]["frames"]
+    assert three_way_match(po, rec, inv, price_tolerance_pct=10.0).empty

@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from matcher import summarize, three_way_match, vendor_query
-from sample_data import SCENARIOS, VENDOR
+from sample_data import SCENARIOS
 
 st.set_page_config(
     page_title="Three-way match checker",
@@ -33,7 +33,11 @@ choice = st.segmented_control("Pick an example order", names, default=names[0])
 scenario = choice or names[0]
 case = SCENARIOS[scenario]
 po, receipt, invoice = case["frames"]
-st.caption(f"{case['blurb']} Vendor: {VENDOR}.")
+currency = case["currency"]
+vendor = case["vendor"]
+st.caption(f"{case['blurb']} Vendor: {vendor} · {case['country']} · amounts in {currency}.")
+if case["country"] == "Canada":
+    st.caption("GST/HST is left out here: this demo compares the pre-tax lines.")
 
 st.session_state.setdefault("reset_n", 0)
 
@@ -92,7 +96,7 @@ m1, m2, m3, m4 = st.columns(4)
 m1.metric("Invoice lines checked", stats["lines_checked"], border=True)
 m2.metric("Lines clean", stats["lines_clean"], border=True)
 m3.metric("Lines to question", stats["exceptions"], border=True)
-m4.metric("Money in question", f"${stats['money_at_risk']:,.2f}", border=True)
+m4.metric(f"Money in question ({currency})", f"${stats['money_at_risk']:,.2f}", border=True)
 
 if issues.empty:
     st.success("Everything on this invoice matches the order and the delivery.", icon=":material/check_circle:")
@@ -111,7 +115,7 @@ else:
             "severity": st.column_config.TextColumn("Level", width="small"),
         },
     )
-    note = vendor_query(VENDOR, case["invoice_no"], issues)
+    note = vendor_query(vendor, case["invoice_no"], issues)
     if note:
         with st.expander("Draft note to the vendor", icon=":material/mail:"):
             st.code(note, language=None)
